@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Capture Tracker Admin</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#14171c;--mu:#667085;--bd:#e4e7ec;--red:#e5484d;--org:#f08a24;--grn:#2f9e5b;--blu:#3b6df0;--gry:#8a94a6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--tx:#eceef2;--mu:#9aa3b2;--bd:#262a33}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 8px;border-bottom:1px solid var(--bd)}
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:17px;margin:0;flex:1}
+.ib{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:7px 11px;font-size:14px}
+.sub{color:var(--mu);font-size:12px;margin-top:2px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 8px}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 4px;text-align:center}
+.st b{display:block;font-size:20px}.st span{font-size:11px;color:var(--mu)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:6px 12px;font-size:13px}
+.chip.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.q{width:100%;margin-top:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:9px 11px;font-size:15px}
+main{padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 40px);max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--gry);border-radius:12px;padding:11px 12px;margin-bottom:9px}
+.card.red{border-left-color:var(--red)}.card.org{border-left-color:var(--org)}.card.grn{border-left-color:var(--grn)}.card.blu{border-left-color:var(--blu)}
+.r1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.nm{font-weight:600;word-break:break-word}.org{color:var(--mu);font-size:12px}
+.tag{flex:none;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;color:#fff;background:var(--gry)}
+.tag.red{background:var(--red)}.tag.org{background:var(--org)}.tag.grn{background:var(--grn)}.tag.blu{background:var(--blu)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:7px;font-size:13px;color:var(--mu)}
+.meta b{color:var(--tx);font-weight:600}
+.card a{color:var(--blu);text-decoration:none;font-size:13px;display:inline-block;margin-top:7px}
+.msg{text-align:center;color:var(--mu);padding:40px 10px}
+.err{background:#e5484d22;border:1px solid var(--red);border-radius:10px;padding:9px 11px;margin:10px 0;font-size:13px}
+dialog{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:16px;width:min(92vw,460px);padding:16px}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 10px;font-size:17px}
+label{display:block;font-size:12px;color:var(--mu);margin:10px 0 4px}
+dialog input,dialog select{width:100%;border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:10px;padding:9px 11px;font-size:15px}
+.row{display:flex;gap:8px;margin-top:14px}.row button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:15px}
+.row .pri{background:var(--blu);border-color:var(--blu);color:#fff}
+.hint{font-size:12px;color:var(--mu);margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Capture Tracker</h1><button class="ib" id="rf">↻</button><button class="ib" id="cf">⚙︎</button></div>
+  <div class="sub" id="sub">Not connected</div>
+  <div class="stats" id="stats"></div>
+  <div class="chips" id="chips"></div>
+  <input class="q" id="q" type="search" placeholder="Search project, company, person…">
+</header>
+<main><div id="err"></div><div id="list"></div></main>
+
+<dialog id="dlg">
+  <h2>Settings</h2>
+  <label>Sheet web-app URL (Apps Script)</label><input id="f-url" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
+  <label>Sheet key</label><input id="f-key" placeholder="CT-…" autocapitalize="off" autocorrect="off">
+  <label>"Late" means this many days past the deadline</label><input id="f-th" type="number" min="1" max="60">
+  <label>Auto-refresh</label>
+  <select id="f-ref"><option value="30">every 30 s</option><option value="60">every 1 min</option><option value="180">every 3 min</option><option value="0">manual only</option></select>
+  <div class="row"><button id="b-notif">Enable alerts</button><button id="b-test">Test alert</button></div>
+  <div class="hint" id="notif-hint">Alerts while this page is open. For alerts when the phone is locked, install the free “ntfy” app and subscribe to your topic (see README).</div>
+  <div class="row"><button id="b-cancel">Close</button><button class="pri" id="b-save">Save</button></div>
+</dialog>
+
+<script>
+(() => {
+  "use strict";
+  const DAY = 86400000, HR = 3600000, MIN = 60000;
+  const $ = (s) => document.querySelector(s);
+  const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  let cfg = Object.assign({ url: "", key: "", th: 5, ref: 60 }, LS.get("cfg", {}));
+  let items = LS.get("items", []), updated = LS.get("updated", 0), filter = LS.get("filter", "all"), busy = false, timer = 0;
+
+  // one-tap setup link:  https://your-page/#cfg=<base64 json {u,k,t}>
+  (function fromHash() {
+    const m = location.hash.match(/cfg=([^&]+)/); if (!m) return;
+    try { const o = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))); if (o.u) cfg.url = o.u; if (o.k) cfg.key = o.k; if (o.t) cfg.th = o.t; LS.set("cfg", cfg); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search);
+  })();
+
+  const isToll = (r) => /toll\s*bro/i.test(r.org || "");
+  // same grouping as the extension: late = past deadline by th days or more, delayed = past deadline, on time = deadline ahead
+  function cls(r, now) {
+    if (r.closed) return r.status === "Blocked" ? "blocked" : "finished";
+    if (isToll(r)) return "toll";
+    if (r.stage === "capture_paused") return "paused";
+    if (!(r.deadline > 0)) return "ontime";
+    const over = now - r.deadline;
+    return over >= cfg.th * DAY ? "late" : over >= 0 ? "delayed" : "ontime";
+  }
+  const dur = (ms) => { const a = Math.abs(ms); return a >= DAY ? Math.floor(a / DAY) + "d " + Math.floor((a % DAY) / HR) + "h" : a >= HR ? Math.floor(a / HR) + "h " + Math.floor((a % HR) / MIN) + "m" : Math.floor(a / MIN) + "m"; };
+  const ago = (t) => { if (!t) return "never"; const d = Date.now() - t; return d < 45000 ? "just now" : d < HR ? Math.round(d / MIN) + " min ago" : d < DAY ? Math.round(d / HR) + " h ago" : Math.round(d / DAY) + " d ago"; };
+  const STAGE = { capture_ready: "Capture Ready", capture_assigned: "Assigned", capture_paused: "Paused" };
+
+  const CHIPS = [["all", "All open"], ["late", "Late"], ["delayed", "Delayed"], ["ontime", "On time"], ["paused", "Paused"], ["toll", "Toll Bros"], ["blocked", "Blocked"], ["finished", "Finished"]];
+
+  function render() {
+    const now = Date.now(), g = {};
+    CHIPS.forEach(([k]) => (g[k] = []));
+    items.forEach((r) => { const c = cls(r, now); (g[c] = g[c] || []).push(r); });
+    g.all = items.filter((r) => !r.closed);
+    const n = (k) => g[k].length;
+    $("#stats").innerHTML = [["Late", n("late"), "red"], ["Delayed", n("delayed"), "org"], ["On time", n("ontime"), "grn"], ["Blocked", n("blocked"), "blu"]].map(([l, v, c]) => '<div class="st"><b style="color:var(--' + c + ')">' + v + "</b><span>" + l + "</span></div>").join("");
+    $("#chips").innerHTML = CHIPS.map(([k, l]) => '<button class="chip' + (filter === k ? " on" : "") + '" data-k="' + k + '">' + l + " " + n(k) + "</button>").join("");
+    const q = $("#q").value.trim().toLowerCase();
+    let rows = g[filter] || [];
+    if (q) rows = rows.filter((r) => [r.name, r.org, r.code, r.captureName, r.assetName].join(" ").toLowerCase().includes(q));
+    rows = rows.slice().sort((a, b) => (filter === "finished" || filter === "blocked") ? (b.left || b.updated || 0) - (a.left || a.updated || 0) : (a.deadline || 9e15) - (b.deadline || 9e15));
+    $("#list").innerHTML = rows.length ? rows.map((r) => card(r, now)).join("") : '<div class="msg">' + (items.length ? "Nothing here 👍" : cfg.url ? "No data yet — tap ↻" : "Tap ⚙︎ to connect") + "</div>";
+    $("#sub").textContent = cfg.url ? "Updated " + ago(updated) : "Not connected";
+  }
+  function card(r, now) {
+    const c = cls(r, now); let col = "", tag = "";
+    if (c === "late") { col = "red"; tag = dur(now - r.deadline) + " late"; }
+    else if (c === "delayed") { col = "org"; tag = dur(now - r.deadline) + " late"; }
+    else if (c === "ontime" || c === "toll" || c === "paused") { col = c === "ontime" ? "grn" : ""; tag = r.deadline > 0 ? (r.deadline - now >= 0 ? dur(r.deadline - now) + " left" : dur(now - r.deadline) + " late") : "no deadline"; }
+    else if (c === "blocked") { col = "blu"; tag = "BLOCKED"; } else { col = "grn"; tag = "FINISHED"; }
+    const meta = [];
+    meta.push("<span>" + esc(STAGE[r.stage] || r.stage || "") + "</span>");
+    meta.push("<span>Capture: <b>" + esc(r.captureName || (r.stage === "capture_ready" ? "—" : "unknown")) + "</b></span>");
+    meta.push("<span>Asset: <b>" + esc(r.assetName || (r.assetState === "none" ? "nobody" : "—")) + "</b></span>");
+    if (r.deadline > 0) meta.push("<span>Due " + new Date(r.deadline).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</span>");
+    return '<div class="card ' + col + '"><div class="r1"><div><div class="nm">' + esc(r.name || r.code || r.key) + '</div><div class="org">' + esc(r.org) + '</div></div><span class="tag ' + col + '">' + esc(tag) + "</span></div><div class=\"meta\">" + meta.join("") + "</div>" + (r.href ? '<a href="' + esc(r.href) + '" target="_blank" rel="noopener">Open project ↗</a>' : "") + "</div>";
+  }
+
+  async function load(manual) {
+    if (busy) return; if (!cfg.url || !cfg.key) { render(); if (manual) openDlg(); return; }
+    busy = true; $("#rf").textContent = "…"; $("#err").innerHTML = "";
+    try {
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 60000);
+      const res = await fetch(cfg.url, { method: "POST", credentials: "omit", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ key: cfg.key, action: "restore" }), signal: ac.signal });
+      clearTimeout(to);
+      const txt = await res.text(); let r; try { r = JSON.parse(txt); } catch (e) { throw new Error("The sheet answered with a web page instead of data (check the URL, and that the web app is deployed for “Anyone”)."); }
+      if (!r || !r.ok) throw new Error("Sheet said: " + ((r && r.error) || "failed") + (r && r.error === "unauthorized" ? " — wrong key?" : ""));
+      const prev = items; items = (r.items || []).filter((x) => x && x.key); updated = Date.now();
+      LS.set("items", items); LS.set("updated", updated);
+      alertChanges(prev);
+    } catch (e) {
+      $("#err").innerHTML = '<div class="err">' + esc(e.name === "AbortError" ? "Timed out — try again." : e.message === "Failed to fetch" ? "Could not reach the sheet (no internet, or the URL is wrong)." : e.message) + "</div>";
+    } finally { busy = false; $("#rf").textContent = "↻"; render(); }
+  }
+
+  // ---- alerts while the page is open ----
+  function notify(title, body) {
+    try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {}
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    try { navigator.serviceWorker.getRegistration().then((reg) => { if (reg && reg.showNotification) reg.showNotification(title, { body, icon: "icon-192.png", badge: "icon-192.png", tag: "cap-" + Date.now() }); else new Notification(title, { body, icon: "icon-192.png" }); }); } catch (e) { try { new Notification(title, { body }); } catch (x) {} }
+  }
+  function alertChanges(prev) {
+    if (!prev || !prev.length) return;                          // first load: just remember
+    const now = Date.now(), pk = {}; prev.forEach((r) => (pk[r.key] = r));
+    const open = items.filter((r) => !r.closed && !isToll(r));
+    const fresh = open.filter((r) => !pk[r.key]);
+    const newlyLate = open.filter((r) => pk[r.key] && cls(pk[r.key], now) !== "late" && cls(r, now) === "late");
+    const newlyBlocked = items.filter((r) => r.closed && r.status === "Blocked" && pk[r.key] && !(pk[r.key].closed && pk[r.key].status === "Blocked"));
+    const line = (l) => l.slice(0, 3).map((r) => "• " + (r.name || r.code)).join("\n") + (l.length > 3 ? "\n+ " + (l.length - 3) + " more" : "");
+    if (fresh.length) notify(fresh.length === 1 ? "New project" : fresh.length + " new projects", line(fresh));
+    if (newlyLate.length) notify(newlyLate.length + " now late " + cfg.th + "+ days", line(newlyLate));
+    if (newlyBlocked.length) notify(newlyBlocked.length + " blocked", line(newlyBlocked));
+  }
+
+  // ---- settings ----
+  function openDlg() {
+    $("#f-url").value = cfg.url; $("#f-key").value = cfg.key; $("#f-th").value = cfg.th; $("#f-ref").value = String(cfg.ref);
+    $("#notif-hint").textContent = ("Notification" in window) ? (Notification.permission === "granted" ? "Alerts are ON while this page is open. For alerts when the phone is locked, use the ntfy app (see README)." : "Alerts are off. Tap “Enable alerts”.") : "This browser has no page alerts. Use the ntfy app (see README).";
+    $("#dlg").showModal();
+  }
+  function schedule() { clearInterval(timer); if (cfg.ref > 0) timer = setInterval(() => { if (!document.hidden) load(false); }, cfg.ref * 1000); }
+
+  $("#chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (!b) return; filter = b.dataset.k; LS.set("filter", filter); render(); });
+  $("#q").addEventListener("input", render);
+  $("#rf").onclick = () => load(true);
+  $("#cf").onclick = openDlg;
+  $("#b-cancel").onclick = () => $("#dlg").close();
+  $("#b-save").onclick = () => {
+    cfg = { url: $("#f-url").value.trim(), key: $("#f-key").value.trim(), th: Math.max(1, +$("#f-th").value || 5), ref: +$("#f-ref").value };
+    LS.set("cfg", cfg); $("#dlg").close(); schedule(); load(true);
+  };
+  $("#b-notif").onclick = async () => { if (!("Notification" in window)) return alert("Not supported in this browser. On iPhone: Share → Add to Home Screen first, then open it from the home screen."); const p = await Notification.requestPermission(); $("#notif-hint").textContent = p === "granted" ? "Alerts are ON while this page is open." : "Permission was not granted."; };
+  $("#b-test").onclick = () => notify("Test alert", "Capture Tracker alerts are working.");
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - updated > 20000) load(false); });
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  render(); schedule(); load(false);
+  setInterval(render, 30000);   // keeps the "x h late" counters ticking without a network call
+})();
+</script>
+</body>
+</html>
